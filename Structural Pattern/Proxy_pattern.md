@@ -1,186 +1,128 @@
 # Proxy Pattern 🛡️
 
-> **One-liner (say this in an interview):**
-> "Proxy provides a stand-in/placeholder object that controls access
-> to a real object — implementing the *same interface* so the client
-> can't tell the difference, while adding checks, caching, lazy
-> loading, or logging behind the scenes."
+> **Say it in one line:** A **stand-in** with the same interface as the real object that **controls access** to it.
 
-**Category:** Structural
-**Real-world analogy:** A credit card is a proxy for your bank
-account. You hand over the card, not stacks of cash — the card
-controls access to your money (checks balance, applies fraud checks,
-logs the transaction) while behaving *as if* it were the money
-itself.
+- **Category:** Structural
+- **Picture it:** A bank card stands in for your account. You pay with it, but it checks before money moves.
+- **Spot it when you hear:** "lazy load", "check permission first", "cache", "remote object".
 
 ---
 
-## 🔴 The Problem (why this pattern exists)
+## 🔴 Problem
 
-You have an object that's **expensive to create**, or **needs access
-control**, or lives **remotely** — but you want client code to use
-it exactly like the real thing, without scattering that extra logic
-everywhere it's used.
+Expensive objects are created even if nobody uses them.
 
 ```python
-class HighResImage:
-    def __init__(self, filename):
-        self.filename = filename
-        self._load_from_disk()          # 😬 expensive — happens immediately
-
-    def _load_from_disk(self):
-        print(f"Loading {self.filename} from disk... (slow!)")
+class RealImage:
+    def __init__(self, name):
+        self.name = name
+        print(f"Loading {name} (slow)")
 
     def display(self):
-        print(f"Displaying {self.filename}")
+        print(f"Showing {self.name}")
 
-
-# Client code
-gallery = [HighResImage(f"photo{i}.png") for i in range(10)]
-# 😬 ALL 10 images loaded from disk immediately, even if the user
-# never scrolls down to see most of them. No access control either —
-# anyone can call .display() regardless of permissions.
+gallery = [RealImage("a.png"), RealImage("b.png")]   # 😬 both load immediately
+gallery[0].display()                                 # but only one is viewed
 ```
 
-**Pain points:**
-- ❌ **No lazy loading** — expensive setup happens even if the
-  object is never actually used
-- ❌ **No access control** — anything with a reference can call any
-  method, no permission checks
-- ❌ Cross-cutting concerns (logging, caching, security) get
-  **duplicated** at every call site instead of centralized
-- ❌ Client code is tightly bound to the real object's lifecycle —
-  can't easily swap in a "fake until needed" placeholder
+## 🟢 Fix
 
----
-
-## 🟢 The Fix — Proxy Pattern
-
-**Idea:** Create a Proxy class that implements the **same
-interface** as the real object. Client code talks to the Proxy,
-which decides *when* and *whether* to forward the call to the real
-object — adding lazy loading, checks, caching, or logging in between.
+The proxy creates the real object only when it is needed.
 
 ```python
 from abc import ABC, abstractmethod
 
-# 1️⃣ Common interface
-class Image(ABC):
+class Image(ABC):                             # 1. shared interface
     @abstractmethod
     def display(self): ...
 
-# 2️⃣ Real object — expensive to create
-class HighResImage(Image):
-    def __init__(self, filename):
-        self.filename = filename
-        self._load_from_disk()
-
-    def _load_from_disk(self):
-        print(f"Loading {self.filename} from disk... (slow!)")
+class RealImage(Image):                       # 2. the expensive object
+    def __init__(self, name):
+        self.name = name
+        print(f"Loading {name} (slow)")
 
     def display(self):
-        print(f"Displaying {self.filename}")
+        print(f"Showing {self.name}")
 
-# 3️⃣ Proxy — same interface, controls access/timing
-class LazyImageProxy(Image):
-    def __init__(self, filename):
-        self.filename = filename
-        self._real_image = None          # not created yet!
+class ImageProxy(Image):                      # 3. the stand-in
+    def __init__(self, name):
+        self.name = name
+        self._real = None
 
     def display(self):
-        if self._real_image is None:     # ⏳ created only when needed
-            self._real_image = HighResImage(self.filename)
-        self._real_image.display()
+        if self._real is None:                # 4. load on first use
+            self._real = RealImage(self.name)
+        self._real.display()
 
-
-# --- Usage ---
-gallery = [LazyImageProxy(f"photo{i}.png") for i in range(10)]
-# ✅ Nothing loaded yet — all 10 are just lightweight proxies
-
-gallery[3].display()
-# Loading photo3.png from disk... (slow!)
-# Displaying photo3.png
-# Only photo3 was ever actually loaded — the other 9 stay untouched.
+gallery = [ImageProxy("a.png"), ImageProxy("b.png")]   # nothing loads yet
+gallery[0].display()
+# → Loading a.png (slow)
+# → Showing a.png
+gallery[0].display()
+# → Showing a.png
 ```
 
-### Bonus: Access-control proxy (a different flavor of the same idea)
+## 🗺️ Diagram
+
+```
+Client ── display() ──► ImageProxy ── only when needed ──► RealImage
+                        (same interface)
+```
+
+## ✍️ Write it from memory
+
+1. Shared interface
+2. Proxy holds the real object, or creates it later
+3. Do the check, then forward the call
+
+---
+
+## 🧩 Types of proxy
+
+| Type | What it does before forwarding |
+|---|---|
+| **Virtual** | Creates the object lazily (code above) |
+| **Protection** | Checks permission |
+| **Caching** | Returns a saved result if there is one |
+| **Remote** | Sends the call to another machine (gRPC stub) |
+| **Logging** | Records the call |
+
+A protection proxy has the same shape:
 
 ```python
-class ProtectedImageProxy(Image):
-    def __init__(self, filename, user_role):
-        self._real_image = HighResImage(filename)
-        self._user_role = user_role
+class Report:
+    def read(self): print("Secret report")
 
-    def display(self):
-        if self._user_role != "admin":
-            print("🚫 Access denied — admin role required")
+class ReportProxy:
+    def __init__(self, report, role):
+        self._report = report
+        self._role = role
+
+    def read(self):
+        if self._role != "admin":             # check first, then forward
+            print("Access denied")
             return
-        self._real_image.display()
+        self._report.read()
+
+ReportProxy(Report(), "guest").read()   # → Access denied
+ReportProxy(Report(), "admin").read()   # → Secret report
 ```
 
----
+## ⚖️ Don't confuse with
 
-## ⚡ Before vs After (quick recall table)
+| Pattern | Difference |
+|---|---|
+| **Decorator** | Same structure, but *adds features*. Proxy decides *if and when* the call happens. |
+| **Adapter** | Changes the interface. Proxy keeps it. |
+| **Facade** | Simplifies many classes. Proxy stands in for one. |
 
-| | Before | After |
-|---|---|---|
-| Expensive object creation | Happens immediately, always | Deferred until actually needed (lazy) |
-| Access control | None / scattered checks | Centralized in the proxy |
-| Client code | Talks directly to real object | Talks to proxy — unaware of the difference |
-| Cross-cutting logic (logging, caching) | Duplicated everywhere | Centralized in the proxy |
+## 🎤 Interview notes
 
----
+- **Proxy vs Decorator:** a proxy often creates or manages the real object itself. A decorator is always handed the object to wrap.
+- **Trade-off:** an extra layer, and the first call to a lazy proxy is slow.
+- **Real examples:** lazy-loaded ORM relationships, gRPC client stubs, Python's `weakref.proxy`, Spring's `@Transactional`.
 
-## 🧠 Interview Cheat Sheet
+## ✅ Use / ❌ Skip
 
-- **What problem does it solve?** Controls access to an object —
-  deferring costly work, adding checks, or adding logging/caching —
-  without the client knowing it's not talking to the real thing.
-- **Common proxy types (know these by name):**
-  - **Virtual Proxy** — delays expensive object creation until
-    actually needed (the lazy-loading example above)
-  - **Protection Proxy** — adds access control/permission checks
-  - **Remote Proxy** — represents an object living in a different
-    address space/machine (e.g. gRPC/RPC stubs)
-  - **Caching Proxy** — stores results of expensive operations and
-    returns cached data on repeat calls
-  - **Logging/Smart Reference Proxy** — adds logging, reference
-    counting, etc. around access
-- **Design principle it embodies:** Same interface as the real
-  subject → transparent substitution (client code doesn't change).
-- **Similar-sounding pattern to not confuse it with:**
-  - **Decorator** — *adds new behavior/responsibilities*; Proxy
-    *controls access* to existing behavior (the intent differs even
-    though the code structure looks nearly identical).
-  - **Adapter** — changes an incompatible **interface** to match
-    what's expected; Proxy keeps the **same** interface throughout.
-  - **Facade** — simplifies access to a **complex subsystem** of
-    multiple classes; Proxy controls access to **one** object.
-- **Real examples:** Django ORM's lazy `QuerySet` evaluation, Python's
-  `unittest.mock.Mock`/`MagicMock`, ORMs' lazy-loaded relationships,
-  gRPC client stubs, `weakref.proxy`, CDN as a caching proxy for origin
-  servers.
-
----
-
-## ✅ Use it when
-- Object creation is expensive and might not always be needed (lazy
-  loading)
-- You need to add access control/permission checks without changing
-  the real object's code
-- You want to add logging, caching, or monitoring transparently
-- The real object lives remotely and you need a local stand-in
-
-## ❌ Skip it when
-- There's no real need for access control, laziness, or added
-  behavior — a direct reference is simpler and avoids an extra
-  indirection layer
-- The added proxy layer would meaningfully hurt performance in a
-  hot path where directness matters more than the extra control
-
----
-
-**TL;DR:** Instead of client code talking directly to an expensive or
-sensitive object, put a Proxy in front of it — same interface, but
-now controlling *when* and *whether* the real work actually happens
-(lazy loading, access control, caching, logging).
+- ✅ You need laziness, permission checks, caching, or logging without changing the real class.
+- ❌ You don't need any control. Use the object directly.

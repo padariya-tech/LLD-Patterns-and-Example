@@ -1,197 +1,110 @@
 # Interpreter Pattern 🗣️
 
-> **One-liner (say this in an interview):**
-> "Interpreter defines a **grammar** for a simple language and
-> represents each grammar rule as a class, so you can build an
-> expression tree and evaluate sentences in that language by walking
-> the tree recursively."
+> **Say it in one line:** Turn each **grammar rule into a class**, build a tree from them, and evaluate it with `interpret()`.
 
-**Category:** Behavioral
-**Real-world analogy:** A calculator parsing `"3 + 4 * 2"`. Instead
-of one giant function full of string-parsing hacks, each *piece* of
-the grammar (a number, an addition, a multiplication) is its own
-small object. The whole expression becomes a **tree** of these
-objects, and evaluating it means asking the top object to
-`interpret()` itself — which recursively asks its children to do
-the same.
+- **Category:** Behavioral
+- **Picture it:** A calculator reads `(3 + 4) * 2` as a small tree and works it out from the bottom up.
+- **Spot it when you hear:** "rules engine", "expression", "mini language", "search filter syntax".
 
 ---
 
-## 🔴 The Problem (why this pattern exists)
+## 🔴 Problem
 
-You need to **evaluate expressions** in some simple custom language
-(math expressions, search filters, rule engines, config DSLs).
-Naive fix: one big function that parses and evaluates the string
-directly, often with fragile string-splitting/regex logic.
+One function reads the text and calculates at the same time.
 
 ```python
-def evaluate(expression: str) -> int:
-    # 😬 Manually splitting strings, extremely fragile, doesn't scale
-    tokens = expression.split()
+def evaluate(text):
+    tokens = text.split()
     result = int(tokens[0])
-    i = 1
-    while i < len(tokens):
-        op = tokens[i]
-        num = int(tokens[i + 1])
-        if op == "+":
-            result += num
-        elif op == "-":
-            result -= num
-        # No operator precedence, no parentheses, no nesting support...
-        i += 2
+    for op, num in zip(tokens[1::2], tokens[2::2]):
+        if op == "+": result += int(num)
+        elif op == "*": result *= int(num)
     return result
 
-print(evaluate("3 + 4 - 2"))   # works, barely
-print(evaluate("3 + 4 * 2"))   # 😬 wrong! no precedence handling
+print(evaluate("3 + 4 * 2"))   # 😬 14, but the correct answer is 11
 ```
 
-**Pain points:**
-- ❌ **Fragile string manipulation** — breaks easily as the grammar
-  grows (precedence, parentheses, nested expressions)
-- ❌ Adding a new operator/rule means **editing the same tangled
-  function** again
-- ❌ No reusable structure — can't easily inspect, optimize, or
-  re-evaluate parts of the expression independently
-- ❌ Violates **Open/Closed Principle** and quickly becomes
-  unmaintainable as grammar complexity grows
+It ignores precedence and brackets, and every new rule makes it messier.
 
----
+## 🟢 Fix
 
-## 🟢 The Fix — Interpreter Pattern
-
-**Idea:** Model each grammar rule as its own class implementing a
-common `interpret()` method. Build an expression **tree** out of
-these objects (terminal "leaf" expressions like numbers, and
-non-terminal "composite" expressions like addition). Evaluating the
-whole thing is just calling `interpret()` on the root — recursion
-handles the rest.
+Every rule is a small class with the same method.
 
 ```python
 from abc import ABC, abstractmethod
 
-# 1️⃣ Common interface — every grammar rule implements this
-class Expression(ABC):
+class Expression(ABC):                        # 1. shared interface
     @abstractmethod
-    def interpret(self) -> int: ...
+    def interpret(self): ...
 
-# 2️⃣ Terminal expression — the simplest building block (a number)
-class Number(Expression):
+class Number(Expression):                     # 2. terminal: a plain value
     def __init__(self, value):
         self.value = value
+
     def interpret(self):
         return self.value
 
-# 3️⃣ Non-terminal expressions — combine other expressions
-class Add(Expression):
-    def __init__(self, left: Expression, right: Expression):
-        self.left = left
-        self.right = right
-    def interpret(self):
-        return self.left.interpret() + self.right.interpret()   # 🌳 recursion
+class Add(Expression):                        # 3. non-terminal: combines others
+    def __init__(self, left, right):
+        self.left, self.right = left, right
 
-class Subtract(Expression):
-    def __init__(self, left: Expression, right: Expression):
-        self.left = left
-        self.right = right
     def interpret(self):
-        return self.left.interpret() - self.right.interpret()
+        return self.left.interpret() + self.right.interpret()
 
 class Multiply(Expression):
-    def __init__(self, left: Expression, right: Expression):
-        self.left = left
-        self.right = right
+    def __init__(self, left, right):
+        self.left, self.right = left, right
+
     def interpret(self):
         return self.left.interpret() * self.right.interpret()
 
+# 3 + 4 * 2
+print(Add(Number(3), Multiply(Number(4), Number(2))).interpret())   # → 11
 
-# --- Usage: build the tree for "(3 + 4) * 2" ---
-expression_tree = Multiply(
-    Add(Number(3), Number(4)),
-    Number(2),
-)
-print(expression_tree.interpret())   # 14 ✅
-
-# ✅ New operator? Add ONE new class implementing Expression.
-# Nothing else needs to change — the tree structure handles
-# precedence naturally through HOW it's built.
-class Divide(Expression):
-    def __init__(self, left, right):
-        self.left = left
-        self.right = right
-    def interpret(self):
-        return self.left.interpret() / self.right.interpret()
+# (3 + 4) * 2
+print(Multiply(Add(Number(3), Number(4)), Number(2)).interpret())   # → 14
 ```
 
-> 💡 **Note:** Interpreter usually assumes you already have a parsed
-> tree (or you write a small parser to build it from text). The
-> pattern itself is about **evaluating** the tree, not about parsing
-> text into one — in real-world tools, a separate parser/lexer
-> typically builds this tree first.
+**Adding subtraction:** one new class. The others stay the same.
+
+## 🗺️ Diagram
+
+```
+3 + 4 * 2                    (3 + 4) * 2
+
+    Add = 11                    Multiply = 14
+   ╱   ╲                         ╱    ╲
+  3   Multiply = 8           Add = 7   2
+        ╱  ╲                  ╱  ╲
+       4    2                3    4
+
+The shape of the tree decides the order.
+```
+
+## ✍️ Write it from memory
+
+1. `Expression` interface with `interpret()`
+2. **Terminal** returns its value
+3. **Non-terminal** interprets its children and combines the results
 
 ---
 
-## ⚡ Before vs After (quick recall table)
+## ⚖️ Don't confuse with
 
-| | Before | After |
-|---|---|---|
-| Grammar rules | Tangled inside one parsing function | Each rule is its own class |
-| Add new operator | Edit the shared function | Add one new `Expression` class |
-| Precedence/nesting | Hard to handle correctly with string splitting | Naturally handled by tree structure |
-| Evaluating | Manual, imperative logic | Recursive `interpret()` calls |
-| SOLID | Breaks Open/Closed | Follows Open/Closed |
+| Pattern | Difference |
+|---|---|
+| **Composite** | Same tree structure. Interpreter uses it to *evaluate a language*. |
+| **Visitor** | Adds other operations to the tree, such as printing it. |
 
----
+## 🎤 Interview notes
 
-## 🧠 Interview Cheat Sheet
+- **It is not a parser:** turning the text into the tree is a separate step.
+- **Context (optional):** holds variable values for expressions like `x + 2`, passed in as `interpret(context)`.
+- **Trade-off:** one class per rule gets out of hand for a large grammar.
+- **How often is it used?** Rarely by hand. Know the idea and a small example.
+- **Real examples:** rules engines, search filters, regular expressions, SQL `WHERE` conditions.
 
-- **What problem does it solve?** Provides a structured,
-  object-oriented way to represent and evaluate sentences in a
-  simple language/grammar, instead of fragile ad-hoc string parsing.
-- **Key players:**
-  - **Terminal Expression** — a leaf node with no sub-expressions
-    (e.g. a number, a variable) — the base case of the recursion
-  - **Non-terminal Expression** — combines other expressions (e.g.
-    Add, Subtract) — the recursive case
-  - **Context** (optional) — holds global information needed during
-    interpretation (e.g. variable values in `x + y`)
-- **Design principle it embodies:** Composite structure — this
-  pattern is essentially **Composite** applied specifically to
-  grammar rules/expression trees (interpret() plays the role that
-  Composite's shared operation plays).
-- **Similar-sounding pattern to not confuse it with:**
-  - **Composite** — Interpreter's tree structure literally *is* a
-    Composite; the difference is **intent** — Composite is about
-    part-whole hierarchies in general, Interpreter is specifically
-    about representing and **evaluating** a grammar.
-  - **Visitor** — often used *alongside* Interpreter to add new
-    operations (e.g. "print", "optimize") onto the expression tree
-    without modifying the Expression classes themselves.
-- **Real examples:** Regex engines, SQL query parsers, expression
-  evaluators (calculator apps), rule engines (business logic DSLs),
-  configuration language interpreters, compilers'/interpreters'
-  abstract syntax trees (ASTs).
+## ✅ Use / ❌ Skip
 
----
-
-## ✅ Use it when
-- You have a simple, well-defined grammar that needs repeated
-  evaluation (math expressions, filters, rules)
-- The grammar is relatively simple — Interpreter doesn't scale well
-  to genuinely complex languages
-- You want an object-oriented, extensible way to add new grammar
-  rules over time
-
-## ❌ Skip it when
-- The grammar is complex (like a real programming language) — use a
-  proper parser generator/parsing library instead; Interpreter's
-  one-class-per-rule approach becomes unwieldy at scale
-- A simple existing tool (regex, an expression-eval library) already
-  solves the problem — don't reinvent a mini-language unnecessarily
-
----
-
-**TL;DR:** Instead of parsing and evaluating a mini-language with
-fragile, tangled string logic, represent each grammar rule as its
-own class implementing `interpret()` — build an expression tree out
-of terminal and non-terminal expressions, and evaluate it by
-recursively calling `interpret()` from the root down.
+- ✅ The language is small and simple, and evaluated often.
+- ❌ The grammar is complex. Use a parser library.

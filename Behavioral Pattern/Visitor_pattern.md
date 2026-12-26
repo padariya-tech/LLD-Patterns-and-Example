@@ -1,194 +1,114 @@
 # Visitor Pattern 🧑‍⚕️
 
-> **One-liner (say this in an interview):**
-> "Visitor lets you add **new operations** to a set of classes
-> without modifying them — by moving the operation's logic into a
-> separate Visitor object that each class accepts and 'visits.'"
+> **Say it in one line:** Add **new operations** to a group of classes by putting each operation in its own **visitor** class.
 
-**Category:** Behavioral
-**Real-world analogy:** A traveling tax auditor (Visitor) who visits
-different kinds of businesses (Restaurant, Retail Store, Factory).
-Each business doesn't know how to audit itself — it just lets the
-auditor in and cooperates (`accept(auditor)`). The auditor carries
-all the audit *logic*; the businesses carry none of it. Next year, a
-new type of auditor (health inspector) can "visit" the same
-businesses without changing the businesses at all.
+- **Category:** Behavioral
+- **Picture it:** A tax auditor visits a shop and a factory. Each just lets the auditor in, and the auditor does the work.
+- **Spot it when you hear:** "many operations on the same classes", "export to X, Y, Z", "syntax tree".
 
 ---
 
-## 🔴 The Problem (why this pattern exists)
+## 🔴 Problem
 
-You have a fixed set of classes (a Composite tree, an AST, a
-document's elements) and need to keep adding **new, unrelated
-operations** over them (export, print, calculate cost, validate...).
-Naive fix: add a new method to every class for every new operation.
+Every new operation adds a method to every class.
 
 ```python
 class Circle:
-    def area(self): return 3.14 * 5 * 5
-    def export_to_json(self): return '{"type": "circle"}'
-    def export_to_xml(self): return "<circle/>"
-    # 😬 every new export format = a new method on EVERY shape class
+    def area(self): ...
+    def to_json(self): ...
+    def to_xml(self): ...                     # 😬 what does XML have to do with a circle?
 
 class Square:
-    def area(self): return 5 * 5
-    def export_to_json(self): return '{"type": "square"}'
-    def export_to_xml(self): return "<square/>"
+    def area(self): ...
+    def to_json(self): ...
+    def to_xml(self): ...                     # 😬 and again in each shape
 ```
 
-**Pain points:**
-- ❌ Every new operation (export to PDF, calculate tax, validate...)
-  means **editing every single class** in the hierarchy
-- ❌ Classes become **bloated** with unrelated responsibilities —
-  a `Circle` shouldn't need to know about XML export
-- ❌ Violates **Single Responsibility Principle** — geometry logic
-  and export logic get tangled together in one class
-- ❌ If you don't own the classes (third-party/library code), you
-  often **can't add methods to them at all**
+## 🟢 Fix
 
----
-
-## 🟢 The Fix — Visitor Pattern
-
-**Idea:** Move each new operation into its own **Visitor** class.
-Every element class gets **one small, permanent** `accept(visitor)`
-method that just calls back into the visitor
-(`visitor.visit_circle(self)`). New operations = new Visitor
-classes; existing element classes never change again.
+Shapes get one method, `accept()`. Each operation becomes a visitor.
 
 ```python
 from abc import ABC, abstractmethod
 
-# 1️⃣ Visitor interface — one method per element type it can visit
-class ShapeVisitor(ABC):
+class Visitor(ABC):                           # 1. one method per shape type
     @abstractmethod
     def visit_circle(self, circle): ...
+
     @abstractmethod
     def visit_square(self, square): ...
 
-# 2️⃣ Element interface — just needs ONE permanent accept() method
-class Shape(ABC):
-    @abstractmethod
-    def accept(self, visitor: ShapeVisitor): ...
-
-class Circle(Shape):
+class Circle:                                 # 2. shapes only "let the visitor in"
     def __init__(self, radius):
         self.radius = radius
-    def accept(self, visitor):
-        visitor.visit_circle(self)      # 🔁 "double dispatch" — calls back into visitor
 
-class Square(Shape):
+    def accept(self, visitor):
+        return visitor.visit_circle(self)
+
+class Square:
     def __init__(self, side):
         self.side = side
+
     def accept(self, visitor):
-        visitor.visit_square(self)
+        return visitor.visit_square(self)
 
-# 3️⃣ Concrete visitors — each is a NEW operation, no shape class touched
-class JSONExportVisitor(ShapeVisitor):
-    def visit_circle(self, circle):
-        print(f'{{"type": "circle", "radius": {circle.radius}}}')
-    def visit_square(self, square):
-        print(f'{{"type": "square", "side": {square.side}}}')
+class AreaVisitor(Visitor):                   # 3. one class per operation
+    def visit_circle(self, circle): return 3.14 * circle.radius ** 2
+    def visit_square(self, square): return square.side ** 2
 
-class AreaCalculatorVisitor(ShapeVisitor):
-    def visit_circle(self, circle):
-        print(f"Circle area: {3.14 * circle.radius ** 2}")
-    def visit_square(self, square):
-        print(f"Square area: {square.side ** 2}")
+class NameVisitor(Visitor):
+    def visit_circle(self, circle): return "circle"
+    def visit_square(self, square): return "square"
 
-
-# --- Usage ---
-shapes = [Circle(5), Square(4)]
-
-json_exporter = JSONExportVisitor()
-for shape in shapes:
-    shape.accept(json_exporter)
-# {"type": "circle", "radius": 5}
-# {"type": "square", "side": 4}
-
-area_calculator = AreaCalculatorVisitor()
-for shape in shapes:
-    shape.accept(area_calculator)
-# Circle area: 78.5
-# Square area: 16
-
-# ✅ New operation (e.g. XML export)? Add ONE new Visitor class.
-# Circle and Square are NEVER touched again.
-class XMLExportVisitor(ShapeVisitor):
-    def visit_circle(self, circle):
-        print(f'<circle radius="{circle.radius}"/>')
-    def visit_square(self, square):
-        print(f'<square side="{square.side}"/>')
+for shape in [Circle(10), Square(4)]:
+    print(shape.accept(NameVisitor()), shape.accept(AreaVisitor()))
+# → circle 314.0
+# → square 16
 ```
 
----
+**Adding XML export:** one new visitor class. `Circle` and `Square` stay the same.
 
-## ⚡ Before vs After (quick recall table)
+## 🗺️ Diagram
 
-| | Before | After |
-|---|---|---|
-| Add new operation | New method on every element class | One new Visitor class |
-| Element classes | Keep growing, bloated with unrelated logic | Stay small — just one permanent `accept()` |
-| Third-party/uneditable classes | Can't add new operations at all | Visitor works without touching them |
-| SOLID | Breaks Single Responsibility & Open/Closed | Follows both |
-| Trade-off | — | Adding a **new element type** now means editing every Visitor (see below) |
+```
+circle.accept(area_visitor)
+      │  "I'm a circle"
+      ▼
+area_visitor.visit_circle(circle)  ──► 314.0
 
----
+             visit_circle   visit_square
+AreaVisitor       ✔              ✔        ◄ new operation = new row (easy)
+NameVisitor       ✔              ✔
+                  ▲
+                  new shape = new column (edit every visitor)
+```
 
-## 🧠 Interview Cheat Sheet
+## ✍️ Write it from memory
 
-- **What problem does it solve?** Lets you add new operations to a
-  class hierarchy without modifying the classes — by externalizing
-  the operation into a Visitor.
-- **Key mechanism — "Double Dispatch":** `accept(visitor)` calls
-  `visitor.visit_circle(self)`, which picks the right method based on
-  **both** the element's type AND the visitor's type. Regular method
-  calls only dispatch on one type (the object you call the method
-  on); Visitor effectively achieves dispatch on two.
-- **The classic trade-off (important — interviewers love this):**
-  Visitor makes it **easy to add new operations** but **hard to add
-  new element types** (every Visitor subclass must implement a
-  method for it). This is the exact **opposite trade-off** of just
-  adding methods directly to element classes — know this contrast!
-- **Design principle it embodies:** Open/Closed for operations
-  (closed for element modification, open for new operations) —
-  Single Responsibility (logic for "how to export" lives in the
-  exporter, not the shape).
-- **Similar-sounding pattern to not confuse it with:**
-  - **Strategy** — swaps **one algorithm** for a single operation;
-    Visitor adds **operations across an entire object structure/tree**.
-  - **Iterator** — focuses on **traversal**; Visitor focuses on the
-    **operation performed** at each stop (often combined: iterate
-    through a Composite, visiting each node).
-  - **Composite** — Visitor is very commonly applied **on top of** a
-    Composite tree to add new tree-wide operations cleanly.
-- **Real examples:** Compilers/ASTs (type-checking, code generation,
-  optimization passes as separate visitors over the same syntax
-  tree), document object models (rendering, exporting, spell-checking
-  as separate visitors), `ast.NodeVisitor` in Python's standard
-  library (used to analyze/transform Python source code itself).
+1. Visitor interface: one `visit_x()` per class
+2. Each class: `accept(v)` calls `v.visit_x(self)`
+3. Each operation is a visitor class
 
 ---
 
-## ✅ Use it when
-- You need to perform many **unrelated operations** across a stable
-  set of classes, and don't want to keep bloating those classes
-- The class hierarchy is **relatively fixed** (new element types are
-  rare), but new operations are added often
-- You want to keep operation-specific logic (export, calculate,
-  validate) out of the core domain classes
+## ⚖️ Don't confuse with
 
-## ❌ Skip it when
-- New element types are added often but operations are stable — this
-  flips the trade-off against you; just add methods directly instead
-- The class hierarchy is small/simple and operations are unlikely to
-  grow — the extra machinery (accept/visit boilerplate) isn't worth it
+| Pattern | Difference |
+|---|---|
+| **Strategy** | Swaps one algorithm. A visitor handles a *different case per class*. |
+| **Iterator** | Reaches each item. A visitor does the work there. |
 
----
+They combine well: a visitor often runs over a **Composite** tree.
 
-**TL;DR:** Instead of adding a new method to every class each time
-you need a new operation, give each class one permanent
-`accept(visitor)` method and move each operation into its own
-Visitor class — new operations become new Visitors, and the element
-classes never need to change again (at the cost of new element types
-being harder to add).
+## 🎤 Interview notes
+
+- **Double dispatch:** the method that runs depends on *two* types, the shape and the visitor. `accept()` picks the shape, and the visitor object picks the operation.
+- **Key trade-off:** new operations are easy, but new classes are hard, because every visitor needs another method.
+- **Limit:** each class needs an `accept()` method, so classic Visitor can't be used on classes you can't edit.
+- **In Python:** `functools.singledispatch` gives a similar result without `accept()`.
+- **Real examples:** compilers and linters, Python's `ast.NodeVisitor` (it finds the `visit_X` method by class name, without `accept()`).
+
+## ✅ Use / ❌ Skip
+
+- ✅ The classes rarely change, but new operations keep coming.
+- ❌ New classes are added often. Put the methods on the classes instead.

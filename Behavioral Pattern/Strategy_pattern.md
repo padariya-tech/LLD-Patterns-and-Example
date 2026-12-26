@@ -1,163 +1,100 @@
 # Strategy Pattern 🎯
 
-> **One-liner (say this in an interview):**
-> "Strategy lets you swap out an algorithm at runtime by putting each
-> variant behind a common interface, instead of hardcoding it with
-> if/elif chains."
+> **Say it in one line:** Put each version of an algorithm in its own class behind one interface, so you can **swap them at runtime**.
 
-**Category:** Behavioral
-**Real-world analogy:** Google Maps. Same "get directions" request, but
-you pick the strategy — Driving, Walking, Cycling, Transit. The map
-doesn't change; the algorithm to reach the destination does.
+- **Category:** Behavioral
+- **Picture it:** Google Maps. Same destination, but you choose drive, walk, or cycle.
+- **Spot it when you hear:** "different ways to do the same thing", "choose at runtime", "long if/elif on type".
 
 ---
 
-## 🔴 The Problem (why this pattern exists)
+## 🔴 Problem
 
-You need one task done in **multiple interchangeable ways**
-(discounts, sorting, payments, compression...). Naive fix: one class,
-one giant `if/elif`.
-Interface = what operations are required.
-Composition = how one object uses another object.
+One method knows every option and grows forever.
 
 ```python
-class DiscountCalculator:
-    def calculate(self, customer_type, amount):
-        if customer_type == "regular":
-            return amount * 0.95
-        elif customer_type == "vip":
-            return amount * 0.80
-        elif customer_type == "student":
-            return amount * 0.90
-        # 😬 every new discount = editing this method again
+class PaymentProcessor:
+    def pay(self, method, amount):
+        if method == "upi":
+            print(f"Paid {amount} by UPI")
+        elif method == "card":
+            print(f"Paid {amount} by Card")
+        # 😬 every new method means editing this tested code
 ```
 
-**Pain points:**
-- ❌ New rule → must **edit existing, tested code** (risky)
-- ❌ Violates **Open/Closed Principle** ("open for extension, closed for modification")
-- ❌ Can't unit-test one rule without dragging the whole class in
-- ❌ Class keeps growing forever → becomes a junk drawer
+## 🟢 Fix
 
----
-
-## 🟢 The Fix — Strategy Pattern
-
-**Idea:** Pull each `if` branch out into its own class. All classes
-implement the same interface. The main class just *calls* whichever
-one it's holding — it doesn't care how the work gets done.
+Each branch becomes a class. The main class just calls the one it holds.
 
 ```python
 from abc import ABC, abstractmethod
 
-# 1️⃣ Common interface all strategies must follow
-class DiscountStrategy(ABC):
+class PaymentStrategy(ABC):                   # 1. common interface
     @abstractmethod
-    def apply(self, amount: float) -> float: ...
+    def pay(self, amount): ...
 
-# 2️⃣ One class per algorithm
-class RegularDiscount(DiscountStrategy):
-    def apply(self, amount): return amount * 0.95
+class UPIPayment(PaymentStrategy):            # 2. one class per option
+    def pay(self, amount): print(f"Paid {amount} by UPI")
 
-class VIPDiscount(DiscountStrategy):
-    def apply(self, amount): return amount * 0.80
+class CardPayment(PaymentStrategy):
+    def pay(self, amount): print(f"Paid {amount} by Card")
 
-class StudentDiscount(DiscountStrategy):
-    def apply(self, amount): return amount * 0.90
+class PaymentProcessor:                       # 3. context: holds and delegates
+    def __init__(self, strategy: PaymentStrategy):
+        self.strategy = strategy
 
-# 3️⃣ Context — holds a strategy, delegates the work
-class DiscountCalculator:
-    def __init__(self, strategy: DiscountStrategy):
-        self._strategy = strategy
+    def set_strategy(self, strategy: PaymentStrategy):
+        self.strategy = strategy
 
-    def set_strategy(self, strategy: DiscountStrategy):
-        self._strategy = strategy          # swap at runtime 🔁
+    def pay(self, amount):
+        self.strategy.pay(amount)
 
-    def calculate(self, amount):
-        return self._strategy.apply(amount)
+processor = PaymentProcessor(UPIPayment())
+processor.pay(100)   # → Paid 100 by UPI
 
-
-# --- Usage ---
-calc = DiscountCalculator(RegularDiscount())
-print(calc.calculate(100))          # 95.0
-
-calc.set_strategy(VIPDiscount())
-print(calc.calculate(100))          # 80.0
-
-# ✅ New rule? Just add a class. Zero edits to existing code.
-class EmployeeDiscount(DiscountStrategy):
-    def apply(self, amount): return amount * 0.70
+processor.set_strategy(CardPayment())
+processor.pay(200)   # → Paid 200 by Card
 ```
 
----
+**Adding PayPal:** one new class. `PaymentProcessor` stays the same.
 
-## ⚡ Before vs After (quick recall table)
+## 🗺️ Diagram
 
-| | Before | After |
-|---|---|---|
-| Add new behavior | Edit existing method | Add a new class |
-| Testability | Test whole class | Test strategy alone |
-| Switch behavior | Not really possible | `set_strategy()` at runtime |
-| SOLID | Breaks Open/Closed | Follows Open/Closed |
-| Code smell | Long `if/elif` chain | Clean delegation |
+```
+PaymentProcessor ── HAS-A ──► PaymentStrategy   (interface)
+   (context)                        ▲
+                         ┌──────────┼──────────┐
+                        UPI        Card      PayPal
 
----
+Key idea: composition + delegation
+```
 
-## 🧠 Interview Cheat Sheet
+## ✍️ Write it from memory
 
-- **What problem does it solve?** Eliminates conditional logic for
-  selecting an algorithm; makes algorithms swappable & independently
-  testable.
-- **Key players:** `Context` (holds a strategy) → `Strategy` interface
-  → `ConcreteStrategy` classes.
-- **Design principle it embodies:** *"Favor composition over
-  inheritance"* + Open/Closed Principle.
-- **Similar-sounding pattern to not confuse it with:**
-  - **State pattern** — looks identical in code, but strategies are
-    chosen *by the client*; states transition *themselves*.
-  - **Template Method** — uses inheritance + fixed skeleton;
-    Strategy uses composition + fully swappable behavior.
-- **Real examples:** `sorted(key=...)` in Python, Comparator in Java,
-  payment gateways, compression algorithms, route-planning apps.
+1. Strategy interface
+2. One class per algorithm
+3. Context holds a strategy and calls it
 
 ---
 
-## ✅ Use it when
-- Multiple algorithms/behaviors do the same job differently
-- You want to pick/change the algorithm at runtime
-- You're fighting a giant `if/elif`/`switch` for behavior selection
+## ⚖️ Don't confuse with
 
-## ❌ Skip it when
-- There's only one algorithm and no sign that'll change
-- The "variants" are trivial one-liners — a plain function param is enough
+| Pattern | Difference |
+|---|---|
+| **State** | Same code shape. In Strategy the *client* chooses. In State the object *moves by itself*. |
+| **Template Method** | Changes some *steps* by inheritance. Strategy swaps the *whole* algorithm by composition. |
+| **Factory** | Decides which object to *create*. Strategy decides how work is *done*. |
 
----
+## 🎤 Interview notes
 
-**TL;DR:** Conditional logic for choosing behavior → extract each
-branch into its own class behind a common interface → context
-delegates to whichever one it holds → swap freely, extend freely.
+- **Interface** = what operations are required. **Composition** = one object using another.
+- **Principles:** Open/Closed, and composition over inheritance.
+- **Works well with Factory:** the factory picks the strategy, the context runs it.
+- **In Python:** a plain function is often enough, as in `sorted(items, key=len)`.
+- **Real examples:** payment methods, discount rules, route planning, Java's `Comparator`.
 
+## ✅ Use / ❌ Skip
 
-
-┌─────────────────────────────────────────────────────────────────────┐
-│                         1. STRATEGY                                │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│   Context                                                           │
-│   PaymentProcessor                                                  │
-│        │                                                            │
-│        │ HAS-A                                                      │
-│        ▼                                                            │
-│   PaymentStrategy ◄────────────── Interface                         │
-│        ▲                                                            │
-│        │                                                            │
-│   ┌────┼──────────┐                                                 │
-│   │    │          │                                                 │
-│  UPI  Card      PayPal                                              │
-│                                                                     │
-│   Purpose: interchangeable behavior / algorithm                     │
-│   Key idea: composition + delegation                                │
-│   Runtime: strategy can be changed                                  │
-│                                                                     │
-│   processor.set_strategy(CardPayment())                             │
-│                                                                     │
-└─────────────────────────────────────────────────────────────────────┘
+- ✅ Several algorithms do the same job in different ways.
+- ✅ You want to test each one alone.
+- ❌ There is only one algorithm, or each option is a one-line function.

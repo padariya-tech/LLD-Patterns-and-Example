@@ -1,80 +1,39 @@
 # Design Patterns Repo 📚
 
-A personal reference/revision repo covering the classic Gang of Four
-(GoF) design patterns, organized by category, with Python examples.
+Personal revision notes for the classic Gang of Four (GoF) design patterns, with short Python examples.
 
----
+## 🧭 Where to start
 
-## 📁 Structure
-
-```
-.
-├── README.md                 # you are here
-├── revision.md                # 🎯 master cheat sheet — all patterns, quick lookup table
-│
-├── Creational/                # patterns about HOW objects are created
-│   ├── singleton.md
-│   ├── factory.md
-│   ├── builder.md
-│   └── prototype.md
-│
-├── Structural/                 # patterns about HOW objects/classes are composed
-│   ├── adapter.md
-│   ├── bridge.md
-│   ├── composite.md
-│   ├── decorator.md
-│   ├── facade.md
-│   ├── flyweight.md
-│   └── proxy.md
-│
-└── Behavioral/                 # patterns about HOW objects communicate
-    ├── strategy.md
-    ├── observer.md
-    ├── command.md
-    ├── state.md
-    ├── template_method.md
-    ├── chain_of_responsibility.md
-    ├── interpreter.md
-    ├── iterator.md
-    ├── visitor.md
-    ├── mediator.md
-    └── memento.md
-```
-
----
-
-## 📖 What's Inside
-
-| Location | Purpose |
+| You have... | Open |
 |---|---|
-| **`Master_Revision.md`** | Single condensed cheat sheet — every pattern in one place, with a quick-lookup table, 1-2 line category primers, and short need/problem/fix summaries. Best for a fast pre-interview scan. |
-| **`Creational/*.md`** | One file per creational pattern — the need for it, the problem without it, and full before/after Python code. |
-| **`Structural/*.md`** | One file per structural pattern — same format as above. |
-| **`Behavioral/*.md`** | One file per behavioral pattern — same format as above. |
+| 5 minutes | [Master_Revision.md](Master_Revision.md): clues, key lines, and look-alikes |
+| 2 minutes per pattern | The pattern's own file, listed below |
 
-Each individual pattern file follows a consistent template:
-1. **One-liner** — interview-ready summary
-2. **Real-world analogy**
-3. **The Problem** — pain points + "before" code
-4. **The Fix** — the pattern applied + "after" code
-5. **Pros & Cons** / trade-offs
-6. **Interview Cheat Sheet** — key vocabulary, similar patterns it's often confused with, real-world examples
-7. **When to use / when to skip**
+## 📁 Patterns
 
----
+| 🏗️ Creational | 🧩 Structural | 🎭 Behavioral |
+|---|---|---|
+| *How objects are created* | *How objects are put together* | *How objects work together* |
+| [Singleton](Creational%20Pattern/Singleton_pattern.md) | [Adapter](Structural%20Pattern/Adapter_pattern.md) | [Strategy](Behavioral%20Pattern/Strategy_pattern.md) |
+| [Factory](Creational%20Pattern/Factory_pattern.md) | [Bridge](Structural%20Pattern/Bridge_pattern.md) | [Observer](Behavioral%20Pattern/Observer_pattern.md) |
+| [Builder](Creational%20Pattern/Builder_pattern.md) | [Composite](Structural%20Pattern/Composite_pattern.md) | [Command](Behavioral%20Pattern/Command_pattern.md) |
+| [Prototype](Creational%20Pattern/Prototype_pattern.md) | [Decorator](Structural%20Pattern/Decorator_pattern.md) | [State](Behavioral%20Pattern/State_pattern.md) |
+| | [Facade](Structural%20Pattern/Facade_pattern.md) | [Template Method](Behavioral%20Pattern/Template_pattern.md) |
+| | [Flyweight](Structural%20Pattern/Flyweight_pattern.md) | [Chain of Responsibility](Behavioral%20Pattern/Chain_of_responsibility_pattern.md) |
+| | [Proxy](Structural%20Pattern/Proxy_pattern.md) | [Iterator](Behavioral%20Pattern/Iterator_pattern.md) |
+| | | [Mediator](Behavioral%20Pattern/Mediator_pattern.md) |
+| | | [Memento](Behavioral%20Pattern/Memento_pattern.md) |
+| | | [Visitor](Behavioral%20Pattern/Visitor_pattern.md) |
+| | | [Interpreter](Behavioral%20Pattern/Interpreter_pattern.md) |
 
-## 🗺️ Category Quick Reference
+## 📖 Layout of every pattern file
 
-| Category | Concerned with |
-|---|---|
-| 🏗️ **Creational** | Controlling and abstracting the object-creation process |
-| 🧩 **Structural** | Composing classes/objects into larger, flexible structures |
-| 🎭 **Behavioral** | Assigning responsibility and communication between objects |
+1. **Say it in one line**, a real-life picture, and clue words
+2. **🔴 Problem:** short code that hurts
+3. **🟢 Fix:** the pattern, with numbered comments
+4. **🗺️ Diagram**
+5. **✍️ Write it from memory:** the steps to rebuild the code
+6. **⚖️ Don't confuse with**
+7. **🎤 Interview notes** and **✅ Use / ❌ Skip**
 
----
-
-## 🧭 How to Use This Repo
-
-- **Quick revision before an interview?** → open `Master_Revision.md`
-- **Need the full explanation + code for one specific pattern?** →
-  go to its category folder and open that pattern's `.md` file
+In the code, `# →` marks the printed output. Every code block runs on its own.

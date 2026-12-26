@@ -1,174 +1,97 @@
 # Flyweight Pattern 🪶
 
-> **One-liner (say this in an interview):**
-> "Flyweight minimizes memory usage by **sharing** the parts of an
-> object's state that are common across many objects (intrinsic
-> state), instead of storing that data redundantly in every single
-> instance."
+> **Say it in one line:** Save memory by **sharing the common data** between many objects instead of storing it in each one.
 
-**Category:** Structural
-**Real-world analogy:** A print shop's font glyphs. Whether you're
-printing 1 page or 10,000 pages of text, the shape/design of the
-letter "A" is stored **once**. Each printed "A" on the page just
-references that one shared glyph, plus its own position on the page
-— you don't create 10,000 separate copies of "what an A looks like."
+- **Category:** Structural
+- **Picture it:** A forest in a game. A million trees share one "Oak" model, and each stores only its position.
+- **Spot it when you hear:** "millions of objects", "running out of memory", "mostly the same data".
 
 ---
 
-## 🔴 The Problem (why this pattern exists)
+## 🔴 Problem
 
-You need to create a **huge number of similar objects**, and each
-one stores its own full copy of data that's actually **identical**
-across most instances — leading to massive memory waste.
+Every tree stores its own copy of the same heavy data.
 
 ```python
 class Tree:
-    def __init__(self, x, y, name, color, texture):
-        self.x = x                # unique per tree
-        self.y = y                # unique per tree
-        self.name = name          # shared, e.g. "Oak"
-        self.color = color        # shared, e.g. "Green"
-        self.texture = texture    # shared — could be a LARGE image/mesh object!
+    def __init__(self, x, y):
+        self.x, self.y = x, y                 # different for each tree
+        self.name = "Oak"
+        self.texture = bytearray(1_000_000)   # 😬 same 1 MB, copied per tree
 
-# 😬 Rendering a forest with 1,000,000 trees...
-forest = []
-for i in range(1_000_000):
-    forest.append(Tree(x=i, y=i, name="Oak", color="Green",
-                        texture=load_heavy_texture("oak.png")))
-# Each Tree loads/stores its OWN full copy of "oak.png" texture data.
-# 1,000,000 trees × (texture size) = catastrophic memory usage,
-# even though all Oak trees look visually IDENTICAL.
+# 1,000,000 trees × 1 MB = about 1 TB
 ```
 
-**Pain points:**
-- ❌ **Massive memory waste** — identical data (name, color, texture)
-  duplicated across every single instance
-- ❌ Doesn't scale — systems with thousands/millions of similar
-  objects (particles, characters, tiles, glyphs) become unusable
-- ❌ Redundant loading — the same heavy resource (texture, font,
-  image) is loaded/stored again and again for no reason
-- ❌ No separation between "data that's the same for a whole
-  category" vs. "data that's unique per instance"
+## 🟢 Fix
 
----
+Split the data into two parts:
 
-## 🟢 The Fix — Flyweight Pattern
-
-**Idea:** Split object state into two parts:
-- **Intrinsic state** — shared, context-independent data (name,
-  color, texture) → stored **once** in a shared Flyweight object
-- **Extrinsic state** — unique, context-dependent data (x, y
-  position) → kept **outside** the flyweight, passed in when needed
-
-A **Factory** ensures flyweights are reused instead of recreated.
+| Part | Meaning | Here | Stored |
+|---|---|---|---|
+| **Intrinsic** | Same for many objects | name, texture | Once, shared |
+| **Extrinsic** | Different for each object | x, y | In each tree |
 
 ```python
-class TreeType:                        # 🪶 the Flyweight — shared, intrinsic state
-    def __init__(self, name, color, texture):
+class TreeType:                               # 1. flyweight: shared data
+    def __init__(self, name):
         self.name = name
-        self.color = color
-        self.texture = texture         # heavy resource — loaded ONCE per type
+        self.texture = bytearray(1_000_000)
+        print(f"Loaded {name}")
 
-    def draw(self, x, y):              # extrinsic state passed in at call time
-        print(f"Drawing {self.color} {self.name} at ({x}, {y})")
-
-
-class TreeTypeFactory:                 # ensures reuse — never duplicates a TreeType
-    _tree_types = {}
+class TreeTypeFactory:                        # 2. cache: one object per name
+    _cache = {}
 
     @classmethod
-    def get_tree_type(cls, name, color, texture):
-        key = (name, color, texture)
-        if key not in cls._tree_types:
-            print(f"Creating NEW TreeType: {name}/{color}")   # only happens once per unique type
-            cls._tree_types[key] = TreeType(name, color, texture)
-        return cls._tree_types[key]
+    def get(cls, name):
+        if name not in cls._cache:
+            cls._cache[name] = TreeType(name)
+        return cls._cache[name]
 
+class Tree:                                   # 3. unique data + shared reference
+    def __init__(self, x, y, name):
+        self.x, self.y = x, y
+        self.type = TreeTypeFactory.get(name)
 
-class Tree:                            # holds only extrinsic state + a reference to shared type
-    def __init__(self, x, y, tree_type: TreeType):
-        self.x = x
-        self.y = y
-        self.tree_type = tree_type     # 🔗 shared reference, not a copy!
-
-    def draw(self):
-        self.tree_type.draw(self.x, self.y)
-
-
-# --- Usage ---
-forest = []
-for i in range(1_000_000):
-    oak_type = TreeTypeFactory.get_tree_type("Oak", "Green", "oak.png")
-    forest.append(Tree(x=i, y=i, tree_type=oak_type))
-
-# Creating NEW TreeType: Oak/Green   <-- printed only ONCE, not 1,000,000 times!
-forest[0].draw()      # Drawing Green Oak at (0, 0)
-forest[999].draw()    # Drawing Green Oak at (999, 999)
-
-print(forest[0].tree_type is forest[999].tree_type)   # True — same shared object ✅
+forest = [Tree(i, i, "Oak") for i in range(1000)]   # → Loaded Oak
+print(forest[0].type is forest[999].type)           # → True
 ```
 
----
+1,000 trees, but the texture was loaded once.
 
-## ⚡ Before vs After (quick recall table)
+## 🗺️ Diagram
 
-| | Before | After |
-|---|---|---|
-| Shared data (name, color, texture) | Duplicated in every instance | Stored once, shared via reference |
-| Unique data (x, y) | Stored per instance (necessary) | Still stored per instance (unavoidable) |
-| Memory usage at scale | Grows linearly with object count × full data | Grows with unique combos, not total count |
-| Creating a "new" type | Always allocates fresh memory | Factory reuses existing flyweight if it exists |
+```
+Tree (1,1) ──┐
+Tree (5,2) ──┼──► TreeType "Oak"   (name + texture, stored once)
+Tree (9,7) ──┘
+```
 
----
+## ✍️ Write it from memory
 
-## 🧠 Interview Cheat Sheet
+1. Separate shared data from unique data
+2. Shared data goes in the flyweight class
+3. Factory with a dict cache returns the existing one
+4. Each object keeps its unique data and a reference
 
-- **What problem does it solve?** Reduces memory footprint when
-  many objects share large amounts of identical data, by separating
-  shared ("intrinsic") state from per-instance ("extrinsic") state.
-- **Key vocabulary (say these exact terms):**
-  - **Intrinsic state** — shared, immutable, stored inside the
-    flyweight (e.g. texture, font glyph shape)
-  - **Extrinsic state** — unique per object, passed in from outside
-    at the time it's needed (e.g. x/y position)
-- **Key mechanism:** a **Factory** that caches and returns existing
-  flyweights instead of creating duplicates — this caching step is
-  what makes Flyweight actually work.
-- **Design principle it embodies:** Memory optimization through
-  sharing — trades a bit of extra complexity (managing two kinds of
-  state) for large memory savings at scale.
-- **Similar-sounding pattern to not confuse it with:**
-  - **Singleton** — guarantees exactly **one** instance total;
-    Flyweight can have **many** shared instances (one per unique
-    intrinsic-state combination, not globally one).
-  - **Object Pool** — reuses **mutable** objects to avoid
-    allocation/GC cost (e.g. connections, threads); Flyweight shares
-    **immutable** state to save memory, and shared objects are used
-    *concurrently* by many owners, not checked in/out one at a time.
-- **Real examples:** Character glyphs in text editors/word
-  processors, particle systems in games (bullets, raindrops sharing
-  sprite/texture data), string interning in Python (`sys.intern`),
-  tile-based game maps (many tiles referencing few tile-type objects).
+**Memory hook:** **in**trinsic = stored **in**side the flyweight, **ex**trinsic = kept **ex**ternal.
 
 ---
 
-## ✅ Use it when
-- You need a **huge number** of objects and memory usage is a real
-  concern
-- Most of each object's data is identical across many instances
-- The shared data can cleanly be separated from the per-instance data
+## ⚖️ Don't confuse with
 
-## ❌ Skip it when
-- Object count is small — the added complexity isn't worth it for a
-  handful of objects
-- Objects don't actually share meaningful data — forcing intrinsic/
-  extrinsic separation onto genuinely unique objects adds needless
-  complexity for no memory benefit
+| Pattern | Difference |
+|---|---|
+| **Singleton** | One instance in total. Flyweight has one *per unique key*. |
+| **Object Pool** | Objects are borrowed and returned. Flyweights are shared at the same time. |
+| **Prototype** | Makes copies. Flyweight avoids them. |
 
----
+## 🎤 Interview notes
 
-**TL;DR:** Instead of every object storing its own full copy of data
-that's actually identical across thousands of instances, split state
-into shared ("intrinsic") and unique ("extrinsic") parts — store the
-shared part once via a caching Factory, and pass in the unique part
-whenever it's needed.
+- **Must be immutable:** changing a shared flyweight changes it for everyone.
+- **Trade-off:** more complexity in exchange for less memory.
+- **Real examples:** characters in a text editor, map tiles and particles in games, string interning (`sys.intern`), Java's `Integer` cache.
+
+## ✅ Use / ❌ Skip
+
+- ✅ A huge number of objects, with most of their data identical.
+- ❌ Few objects, or little shared data.
