@@ -1,16 +1,14 @@
 # Singleton Pattern 🔒
 
-> **Say it in one line:** A class that allows **only one instance** and gives everyone the same access point to it.
+## 🗣️ "Explain this pattern"
 
-- **Category:** Creational
-- **Picture it:** A country has one president. Whoever asks for "the president" gets the same person.
-- **Spot it when you hear:** "only one", "shared across the app", "config / logger / connection pool".
+> Singleton is a creational pattern. It makes sure a class has only one instance, and it gives the whole application one way to access it.
+>
+> The problem it solves is shared resources. For example, if every module creates its own config object, one module changes a setting and the others never see it.
+>
+> So the class remembers its first instance and returns the same one every time. I would use it for a logger, app config, or a connection pool. The main downside is that it is global state, which makes testing harder.
 
----
-
-## 🔴 Problem
-
-Each caller creates its own object, so their states drift apart.
+## 🔴 "What goes wrong without it?"
 
 ```python
 class Config:
@@ -23,9 +21,9 @@ a.debug = False
 print(b.debug)   # 😬 True: b never saw the change
 ```
 
-## 🟢 Fix
+> Every call creates a separate object. I change `debug` on one, and the other still has the old value. In a real application this also wastes resources, for example by opening many connection pools.
 
-Remember the first instance and keep returning it.
+## 💻 "Write the code"
 
 ```python
 class Config:
@@ -44,7 +42,11 @@ print(b.debug)   # → False
 print(a is b)    # → True
 ```
 
-## 🗺️ Diagram
+## 🗣️ "Explain your code"
+
+> `_instance` is a class variable that stores the single object. `__new__` is the method that creates objects in Python, so I override it. The first call finds `None` and creates the object. Every later call returns the same one. That is why `a is b` is True.
+
+## ✏️ "Draw it"
 
 ```
 Config() ──┐
@@ -52,45 +54,84 @@ Config() ──┼──► _instance   (one shared object)
 Config() ──┘
 ```
 
-## ✍️ Write it from memory
+## 🏢 "Give me a real project example"
 
-1. Class variable `_instance = None`
-2. Override `__new__`: if it is `None`, create it
-3. Return `_instance`
-
----
-
-## 🧰 Other ways in Python
-
-**Module-level object:** the simplest and most Pythonic, because Python caches imports.
+> A logger. The whole application should write to one logger, so all messages stay together. I use a metaclass here because then `__init__` runs only once, and I can reuse the same metaclass for other singletons.
 
 ```python
-# config.py
-class _Config:
-    def __init__(self):
-        self.debug = True
+import threading
 
-config = _Config()        # elsewhere: from config import config
-```
-
-**Metaclass:** best when several classes need to be singletons.
-
-```python
 class SingletonMeta(type):
     _instances = {}
+    _lock = threading.Lock()
 
-    def __call__(cls, *args, **kwargs):
-        if cls not in cls._instances:
-            cls._instances[cls] = super().__call__(*args, **kwargs)
+    def __call__(cls, *args, **kwargs):       # runs when we write Logger()
+        with cls._lock:
+            if cls not in cls._instances:
+                cls._instances[cls] = super().__call__(*args, **kwargs)
         return cls._instances[cls]
 
 class Logger(metaclass=SingletonMeta):
-    pass
+    def __init__(self):
+        self.messages = []
 
-print(Logger() is Logger())   # → True
+    def log(self, message):
+        self.messages.append(message)
+
+Logger().log("Order created")
+Logger().log("Payment done")
+print(Logger().messages)   # → ['Order created', 'Payment done']
 ```
 
-**Thread-safe version:** two threads can both see `None` and create two objects, so add a lock.
+## 🧩 "What are the different ways to implement it?"
+
+| Way | Good | Bad |
+|---|---|---|
+| Override `__new__` | Easy to write in an interview | `__init__` runs on every call |
+| Metaclass | `__init__` runs once, reusable | Harder to explain |
+| Module-level object | Simplest in Python | Created on import, not enforced |
+| Class decorator | Short | The class name becomes a function, so `isinstance` breaks |
+
+> There is also eager and lazy creation. Eager creates the object at startup, which is simple and avoids the race. Lazy creates it on first use, which saves resources but needs a lock.
+
+**The alternative, dependency injection:**
+
+```python
+class Config:
+    def __init__(self, debug):
+        self.debug = debug
+
+class OrderService:
+    def __init__(self, config):               # the dependency is visible
+        self.config = config
+
+config = Config(debug=True)                   # created once, at startup
+service = OrderService(config)
+print(service.config.debug)   # → True
+```
+
+> I still create only one object, but I pass it in. In a test I can easily pass a different config.
+
+## ⚖️ "What are the pros and cons?"
+
+> The advantages are one shared state, setup that runs only once, and easy access. The disadvantages are global state, hidden dependencies, harder testing, and extra care with threads. It also breaks Single Responsibility a little, because the class does its own job and also controls its own creation.
+
+## ✅ "When would you use it, and when not?"
+
+> I use it when there must be exactly one shared object, such as a logger, config, cache or connection pool. I avoid it when I only want easy access, when tests need separate objects, or when I may need several instances later, such as one config per tenant.
+
+## ⚠️ Mistakes to avoid
+
+- Putting data in `__init__` with the `__new__` version, so every call resets it.
+- Forgetting thread safety. Mention the lock before the interviewer asks.
+- Saying that Python's GIL makes it safe. It doesn't: a thread can switch between the check and the creation.
+- Calling a class with only static methods a singleton. It has no instance at all.
+
+## ❓ Follow-up questions
+
+**Is this thread-safe?**
+
+> No. Two threads can both see `None` and create two objects. I fix it with a lock, and I check again inside the lock. This is called double-checked locking.
 
 ```python
 import threading
@@ -100,40 +141,51 @@ class Config:
     _lock = threading.Lock()
 
     def __new__(cls):
-        if cls._instance is None:             # fast check, no lock
+        if cls._instance is None:
             with cls._lock:
-                if cls._instance is None:     # check again inside the lock
+                if cls._instance is None:
                     cls._instance = super().__new__(cls)
         return cls._instance
 
 print(Config() is Config())   # → True
 ```
 
-Checking twice like this is called **double-checked locking**.
+**What is the difference between `__new__` and `__init__`?**
 
-A class decorator that caches the instance also works, but the class name then points to a function, which breaks `isinstance`.
+> `__new__` creates the object, and `__init__` fills in its data. In a singleton, `__init__` still runs on every call and can reset the data. So I set the data inside `__new__`, or guard `__init__` with a flag.
 
----
+**Is there a simpler way in Python?**
 
-## ⚖️ Don't confuse with
+> Yes, a module-level object. Python caches imports, so every file that imports it gets the same object.
 
-| Pattern | Difference |
-|---|---|
-| **Factory** | Decides *which class* to create. Singleton limits *how many*. |
-| **Flyweight** | Shares *many* objects, one per unique key. Singleton has one in total. |
-| **Monostate (Borg)** | Many objects that share one state. Singleton is one object. |
+**Why do people call it an anti-pattern?**
 
-## 🎤 Interview notes
+> Because it is global state. It hides dependencies, and one test can affect another. The usual alternative is dependency injection: create one object and pass it in.
 
-- **`__new__` vs `__init__`:** `__new__` creates the object, `__init__` initializes it.
-- **Trap:** with the `__new__` version, `__init__` still runs on *every* `Config()` call and can reset your state. That is why `debug` is set inside `__new__`.
-- **Why some call it an anti-pattern:** it is global state, it hides dependencies, and tests can affect each other.
-- **Usual alternative:** Dependency Injection. Create one object and pass it in.
-- **Real examples:** loggers, app config, connection pools, caches.
+**Why check `None` twice in double-checked locking?**
 
-## ✅ Use / ❌ Skip
+> The first check avoids taking the lock on every call. The second check is needed because another thread may have created the object while I was waiting for the lock.
 
-- ✅ Exactly one shared instance is truly required.
-- ✅ Setup is expensive and should happen once.
-- ❌ You only want easy global access. Pass the object in instead.
-- ❌ You may need several later, such as one config per tenant.
+**How do you test code that uses a singleton?**
+
+> I reset the instance between tests, or better, I inject the object so that the test can pass a fake one.
+
+**Is a singleton shared between processes or servers?**
+
+> No. Each process has its own instance. If several servers must share state, I use an external store such as Redis or a database.
+
+**What happens if you subclass a singleton?**
+
+> With the simple `__new__` version, a subclass can get the parent's instance if the parent was created first, because it inherits `_instance`. The metaclass version avoids this, because it keeps one instance per class.
+
+**How can a singleton be broken?**
+
+> In Python, `copy.deepcopy` or pickle can create a second object. In Java, reflection, serialization and cloning can. An enum singleton in Java protects against these.
+
+**What is the difference between Singleton and a static class?**
+
+> A singleton is a real object. I can pass it around, it can implement an interface, and it can be created lazily. A static class is only a group of functions.
+
+**What is the Monostate or Borg pattern?**
+
+> It allows many objects, but they all share the same state. Singleton has only one object.

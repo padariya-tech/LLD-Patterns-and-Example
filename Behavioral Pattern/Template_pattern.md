@@ -1,16 +1,14 @@
 # Template Method Pattern 📋
 
-> **Say it in one line:** The base class fixes the **order of steps**, and subclasses fill in **the steps that differ**.
+## 🗣️ "Explain this pattern"
 
-- **Category:** Behavioral
-- **Picture it:** Making tea or coffee: boil, brew, pour, add extras. The order is the same, but two steps differ.
-- **Spot it when you hear:** "same process, different details", "steps in a fixed order".
+> Template Method is a behavioral pattern. The base class defines the steps of an algorithm in a fixed order, and subclasses fill in the steps that are different.
+>
+> For example, tea and coffee have the same process: boil water, brew, and pour. Only the brewing is different. Without this pattern, I copy the whole process into both classes.
+>
+> With it, the process is written once in the base class. I would use it for data pipelines or test frameworks. The downside is that it uses inheritance, so subclasses depend on the base class.
 
----
-
-## 🔴 Problem
-
-The whole process is copied just to change one or two steps.
+## 🔴 "What goes wrong without it?"
 
 ```python
 class Tea:
@@ -26,9 +24,9 @@ class Coffee:
         print("Pour into cup")                # 😬 copied
 ```
 
-## 🟢 Fix
+> Boiling and pouring are copied into both classes. If I change the boiling step, I must change it everywhere. Nothing stops someone from writing a drink with the steps in the wrong order.
 
-Write the process once in the base class and leave the differing step open.
+## 💻 "Write the code"
 
 ```python
 from abc import ABC, abstractmethod
@@ -57,7 +55,11 @@ Tea().prepare()
 # → Pour into cup
 ```
 
-## 🗺️ Diagram
+## 🗣️ "Explain your code"
+
+> `prepare()` is the template method, and it fixes the order. `boil()` and `pour()` are shared, so they are in the base class. `brew()` is abstract, so each subclass must write its own. When I call `prepare()` on `Tea`, the base class runs the steps and calls Tea's `brew()`.
+
+## ✏️ "Draw it"
 
 ```
 HotDrink.prepare():  boil() ─► brew() ─► pour()
@@ -67,49 +69,104 @@ HotDrink.prepare():  boil() ─► brew() ─► pour()
                          Tea          Coffee
 ```
 
-## ✍️ Write it from memory
+## 🏢 "Give me a real project example"
 
-1. Base class method calls the steps in order
-2. Shared steps are written in the base class
-3. Differing steps are `@abstractmethod`
-
----
-
-## 🪝 Hook: an optional step
-
-A hook has a default, so subclasses *may* override it but don't have to.
+> Importing data. Every import reads, checks and saves the data. Only the reading is different for CSV and JSON.
 
 ```python
-class HotDrink:
-    def prepare(self):
-        print("Brew")
-        if self.wants_sugar():                # hook
-            print("Add sugar")
+from abc import ABC, abstractmethod
+import json
 
-    def wants_sugar(self): return True        # default answer
+class DataImporter(ABC):
+    def run(self, raw):                       # template method
+        rows = self.parse(raw)
+        rows = [row for row in rows if self.is_valid(row)]
+        self.save(rows)
 
-class BlackCoffee(HotDrink):
-    def wants_sugar(self): return False
+    @abstractmethod
+    def parse(self, raw): ...                 # must be written by the subclass
 
-BlackCoffee().prepare()   # → Brew
+    def is_valid(self, row): return True      # hook: may be overridden
+
+    def save(self, rows): print(f"Saved {rows}")
+
+class CSVImporter(DataImporter):
+    def parse(self, raw): return raw.split(",")
+    def is_valid(self, row): return row != ""
+
+class JSONImporter(DataImporter):
+    def parse(self, raw): return json.loads(raw)
+
+CSVImporter().run("a,,b")        # → Saved ['a', 'b']
+JSONImporter().run('["x"]')      # → Saved ['x']
 ```
 
-## ⚖️ Don't confuse with
+## 🧩 "What kinds of steps are there?"
 
-| Pattern | Difference |
-|---|---|
-| **Strategy** | Swaps the *whole* algorithm by composition, at runtime. Template Method changes *steps* by inheritance. |
-| **Factory Method** | Often one step inside a template method: the step that creates an object. |
+| Step | Who writes it | In the example |
+|---|---|---|
+| Template method | Base class, not overridden | `run()` |
+| Concrete step | Base class, shared | `save()` |
+| Abstract step | Subclass **must** write it | `parse()` |
+| Hook | Subclass **may** change it | `is_valid()` |
 
-## 🎤 Interview notes
+## ⚖️ "What are the pros and cons?"
 
-- **Hollywood Principle:** "Don't call us, we'll call you." The base class calls the subclass.
-- **Abstract step vs hook:** an abstract step *must* be overridden. A hook *may* be.
-- **Trade-off:** inheritance ties subclasses to the base class, so changing the skeleton affects them all.
-- **Real examples:** `unittest` (`setUp` → test → `tearDown`), Django class-based views, data pipelines (load → transform → save).
+> The advantages are no repeated code, a fixed order, and one place to change the process. The disadvantages are that it uses inheritance, the subclass cannot change the order, and a change in the base class can break every subclass.
 
-## ✅ Use / ❌ Skip
+## ✅ "When would you use it, and when not?"
 
-- ✅ Several classes follow the same steps with small differences.
-- ✅ You want to enforce the order.
-- ❌ The whole algorithm changes. Use Strategy.
+> I use it when several classes follow the same steps and only a few differ. I avoid it when the whole algorithm changes, or when I need to change it at runtime. Then I use Strategy.
+
+## ⚠️ Mistakes to avoid
+
+- Overriding the template method itself in a subclass.
+- Too many abstract steps, so subclasses become hard to write.
+- Forgetting to call `super()` when a hook extends the default.
+- Using it only to share code. If the order of steps isn't fixed, a helper is enough.
+
+## ❓ Follow-up questions
+
+**What is the Hollywood Principle?**
+
+> It means "Don't call us, we'll call you." The base class controls the flow and calls the subclass methods.
+
+**What is the difference between Template Method and Strategy?**
+
+> Template Method changes some steps using inheritance. Strategy swaps the whole algorithm using composition, and it can change at runtime.
+
+**How do you stop a subclass from changing the order?**
+
+> In Java, I make the template method `final`. In Python, I can mark it with `typing.final`, which type checkers check but Python does not enforce at runtime.
+
+**Can you give a real example?**
+
+> Python's `unittest`, which runs `setUp`, then the test, then `tearDown`. A data pipeline with load, transform and save is another.
+
+**Why is it called a template?**
+
+> Because the base class is like a form with blanks. The structure is fixed, and each subclass fills in the blanks.
+
+**Can you write it without inheritance?**
+
+> Yes. I can pass the changing step as a function or an object. At that point it becomes Strategy.
+
+**What is the relation with Factory Method?**
+
+> A factory method is often one step in a template method: the step that creates an object.
+
+**What is the fragile base class problem?**
+
+> It means that a small change in the base class can break subclasses. I reduce the risk by keeping the base class small and testing each subclass.
+
+**How do you test it?**
+
+> I create a small test subclass that records which steps are called, and I check the order. Then I test the special steps of each real subclass.
+
+**Which SOLID principles are related?**
+
+> Open/Closed, because I add a new type with a subclass. Liskov Substitution is also important: a subclass must not break what the base class promises.
+
+**Which LLD problems use it?**
+
+> Report generation, data import, payment processing with common steps, and game turns in board games.

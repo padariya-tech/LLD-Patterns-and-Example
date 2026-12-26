@@ -1,13 +1,13 @@
 # Design Patterns Repo 📚
 
-Personal revision notes for the classic Gang of Four (GoF) design patterns, with short Python examples.
+Ready-to-say interview answers for the classic Gang of Four (GoF) design patterns, with short Python examples.
 
 ## 🧭 Where to start
 
 | You have... | Open |
 |---|---|
-| 5 minutes | [Master_Revision.md](Master_Revision.md): clues, key lines, and look-alikes |
-| 2 minutes per pattern | The pattern's own file, listed below |
+| 5 minutes | [Master_Revision.md](Master_Revision.md): one-line answers, look-alikes, SOLID, and which patterns fit which LLD question |
+| Time to prepare one pattern fully | The pattern's own file, listed below |
 
 ## 📁 Patterns
 
@@ -28,12 +28,20 @@ Personal revision notes for the classic Gang of Four (GoF) design patterns, with
 
 ## 📖 Layout of every pattern file
 
-1. **Say it in one line**, a real-life picture, and clue words
-2. **🔴 Problem:** short code that hurts
-3. **🟢 Fix:** the pattern, with numbered comments
-4. **🗺️ Diagram**
-5. **✍️ Write it from memory:** the steps to rebuild the code
-6. **⚖️ Don't confuse with**
-7. **🎤 Interview notes** and **✅ Use / ❌ Skip**
+Everything in a quote block is written to be said out loud, exactly as it is.
+
+**Learn first:**
+
+1. **"Explain this pattern"**: the opening answer
+2. **"What goes wrong without it?"**: the bad code and why it is bad
+3. **"Write the code"**, **"Explain your code"** and **"Draw it"**
+
+**Then the depth:**
+
+4. **"Give me a real project example"**: a second, more realistic program
+5. **Variations** the interviewer may ask for, most with code
+6. **Pros and cons**, and **when to use it and when not**
+7. **Mistakes to avoid**
+8. **Follow-up questions** with answers
 
 In the code, `# →` marks the printed output. Every code block runs on its own.

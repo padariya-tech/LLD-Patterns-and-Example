@@ -1,6 +1,6 @@
 # Design Patterns: Master Revision Sheet 🎯
 
-**How to revise:** cover the last two columns of a table, read the clue, and name the pattern. Open the linked file for any you miss.
+Short answers to say in the interview. Open a pattern's file for the full answer, the code and the follow-up questions.
 
 | Category | Question it answers |
 |---|---|
@@ -48,6 +48,98 @@
 | "Snapshot and restore" | [Memento](Behavioral%20Pattern/Memento_pattern.md) 💾 | Saved game |
 | "New operations, fixed classes" | [Visitor](Behavioral%20Pattern/Visitor_pattern.md) 🧑‍⚕️ | Visiting tax auditor |
 | "Evaluate a mini language" | [Interpreter](Behavioral%20Pattern/Interpreter_pattern.md) 🗣️ | Calculator tree |
+
+---
+
+## 🗣️ "What is ___?": answers to say
+
+**[Singleton Pattern 🔒](Creational%20Pattern/Singleton_pattern.md)**
+
+> Singleton is a creational pattern. It makes sure a class has only one instance, and it gives the whole application one way to access it.
+
+**[Factory Pattern 🏭](Creational%20Pattern/Factory_pattern.md)**
+
+> Factory is a creational pattern. It keeps object creation in one place, so the client says what it wants and the factory decides which class to create.
+
+**[Builder Pattern 🧱](Creational%20Pattern/Builder_pattern.md)**
+
+> Builder is a creational pattern. It creates a complex object step by step, and then a `build()` method returns the finished object.
+
+**[Prototype Pattern 🧬](Creational%20Pattern/Prototype_pattern.md)**
+
+> Prototype is a creational pattern. It creates a new object by cloning an existing one, instead of building it from scratch.
+
+**[Adapter Pattern 🔌](Structural%20Pattern/Adapter_pattern.md)**
+
+> Adapter is a structural pattern. It lets two classes with incompatible interfaces work together, by translating one interface into the other.
+
+**[Bridge Pattern 🌉](Structural%20Pattern/Bridge_pattern.md)**
+
+> Bridge is a structural pattern. When a class varies in two independent ways, Bridge splits it into two hierarchies and connects them with a reference.
+
+**[Composite Pattern 🌳](Structural%20Pattern/Composite_pattern.md)**
+
+> Composite is a structural pattern. It lets me treat a single object and a group of objects in the same way, through one interface.
+
+**[Decorator Pattern 🎁](Structural%20Pattern/Decorator_pattern.md)**
+
+> Decorator is a structural pattern. It adds behavior to an object at runtime by wrapping it in another object with the same interface.
+
+**[Facade Pattern 🏛️](Structural%20Pattern/Facade_pattern.md)**
+
+> Facade is a structural pattern. It gives one simple interface to a complex group of classes.
+
+**[Flyweight Pattern 🪶](Structural%20Pattern/Flyweight_pattern.md)**
+
+> Flyweight is a structural pattern. It saves memory by sharing common data between many objects, instead of storing it in every object.
+
+**[Proxy Pattern 🛡️](Structural%20Pattern/Proxy_pattern.md)**
+
+> Proxy is a structural pattern. It is a stand-in with the same interface as the real object, and it controls access to that object.
+
+**[Strategy Pattern 🎯](Behavioral%20Pattern/Strategy_pattern.md)**
+
+> Strategy is a behavioral pattern. It puts each version of an algorithm in its own class behind a common interface, so I can swap them at runtime.
+
+**[Observer Pattern 👀](Behavioral%20Pattern/Observer_pattern.md)**
+
+> Observer is a behavioral pattern. When one object changes, all the objects that subscribed to it are notified automatically.
+
+**[Command Pattern 🎮](Behavioral%20Pattern/Command_pattern.md)**
+
+> Command is a behavioral pattern. It turns an action into an object, so I can store it, queue it, log it or undo it.
+
+**[State Pattern 🚦](Behavioral%20Pattern/State_pattern.md)**
+
+> State is a behavioral pattern. It lets an object change its behavior when its internal state changes, by giving each state its own class.
+
+**[Template Method Pattern 📋](Behavioral%20Pattern/Template_pattern.md)**
+
+> Template Method is a behavioral pattern. The base class defines the steps of an algorithm in a fixed order, and subclasses fill in the steps that are different.
+
+**[Chain of Responsibility Pattern ⛓️](Behavioral%20Pattern/Chain_of_responsibility_pattern.md)**
+
+> Chain of Responsibility is a behavioral pattern. It passes a request along a chain of handlers until one of them handles it.
+
+**[Iterator Pattern 🔁](Behavioral%20Pattern/Iterator_pattern.md)**
+
+> Iterator is a behavioral pattern. It lets me go through a collection one item at a time, without knowing how the collection stores its data.
+
+**[Mediator Pattern 🎛️](Behavioral%20Pattern/Mediator_pattern.md)**
+
+> Mediator is a behavioral pattern. Objects don't talk to each other directly. They talk to one central object, and it coordinates them.
+
+**[Memento Pattern 💾](Behavioral%20Pattern/Memento_pattern.md)**
+
+> Memento is a behavioral pattern. It saves a snapshot of an object's state, so I can restore it later without exposing the object's internal details.
+
+**[Visitor Pattern 🧑‍⚕️](Behavioral%20Pattern/Visitor_pattern.md)**
+
+> Visitor is a behavioral pattern. It lets me add new operations to a group of classes without changing those classes each time.
+
+**[Interpreter Pattern 🗣️](Behavioral%20Pattern/Interpreter_pattern.md)**
+
+> Interpreter is a behavioral pattern. It represents each grammar rule as a class, builds a tree from them, and evaluates it with an `interpret()` method.
 
 ---
 
@@ -100,6 +192,47 @@ If you remember this line, you can rebuild the rest.
 | **Composite vs Decorator** | Many children vs one wrapped object. |
 
 **Four wrappers in one line:** Adapter *changes* the interface, Decorator *adds* to it, Proxy *guards* it, Facade *simplifies* it.
+
+---
+
+## 🧱 "Explain SOLID"
+
+> SOLID is five principles for writing classes that are easy to change.
+
+| Principle | Say this | Pattern that shows it |
+|---|---|---|
+| **S**ingle Responsibility | "A class should have only one reason to change." | Facade, Iterator, Visitor |
+| **O**pen/Closed | "I should add new behavior without editing existing code." | Strategy, Decorator, Observer |
+| **L**iskov Substitution | "A subclass must work anywhere its parent works." | Template Method, Composite |
+| **I**nterface Segregation | "Many small interfaces are better than one large interface." | Adapter, with a small target interface |
+| **D**ependency Inversion | "Depend on interfaces, not on concrete classes." | Factory, Strategy, Bridge |
+
+**What is composition over inheritance?**
+
+> Inheritance is an "is-a" relation and is fixed when I write the class. Composition is a "has-a" relation, and I can change it at runtime. I prefer composition because it is more flexible and avoids large class trees. Strategy, Decorator and Bridge all use it.
+
+---
+
+## 🏗️ LLD question → patterns to mention
+
+| Design question | Patterns |
+|---|---|
+| Parking lot | Strategy (pricing), Factory (vehicles), Singleton (the lot, if asked) |
+| Vending machine | State |
+| ATM | State (card, PIN, cash), Chain of Responsibility (notes) |
+| Elevator | State (moving, idle), Strategy (which lift to send), Observer (displays) |
+| Food delivery or e-commerce | Observer (updates), State (order status), Strategy (payment), Facade (place order) |
+| Ride booking | Strategy (fare, matching), Mediator (dispatch), State (trip) |
+| Splitwise | Strategy (equal, exact, percent), Observer (notifications) |
+| Text editor | Command (undo), Memento (snapshots), Flyweight (styles) |
+| Logging framework | Singleton, Chain of Responsibility (levels), Strategy (format) |
+| Notification service | Factory (channel), Bridge (type × channel), Decorator (retry, logging), Observer |
+| File system | Composite, Iterator, Visitor |
+| Chess | Factory (pieces), Strategy or subclasses (moves), Command (undo) |
+| Cache | Strategy (LRU, LFU), Proxy (caching), Decorator |
+| Chat application | Mediator, Observer |
+
+> Don't force patterns into a design. First list the requirements and the classes, and then say: "This part changes often, so I will use Strategy here."
 
 ---
 
